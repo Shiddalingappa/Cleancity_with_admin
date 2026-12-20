@@ -1,1 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CleanCity | Municipal Sanitation &amp; Civic Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <section id="loginPage" class="login-page">
+    <div class="gov-ribbon">BRUHAT BENGALURU MAHANAGARA PALIKE (BBMP) • SOLID WASTE MANAGEMENT PORTAL</div>
+    <div class="login-top">
+      <div class="brand">
+        <div class="brand-icon">🌿</div>
+        <div><h1>CleanCity</h1><small>Civic Sanitation &amp; Grievance Redressal</small></div>
+      </div>
+      <div class="login-top-actions">
+        <div class="login-tag">OFFICIAL CIVIC PORTAL</div>
+        <button class="menu-trigger login-menu-trigger" id="helpMenuTrigger" onclick="toggleHelpMenu()" aria-label="Open information menu" title="Portal information and guidelines">⋮</button>
+      </div>
+    </div>
+    <div class="login-intro">
+      <p class="eyebrow">MUNICIPAL SANITATION INITIATIVE</p>
+      <h2>Clean Neighbourhoods.<br><span>Accountable Governance.</span></h2>
+      <p>Select your authorized portal below to access civic services or municipal operations.</p>
+    </div>
+    <div class="portal-grid">
+      <article class="portal citizen-portal">
+        <div class="portal-art">🏡<span>🌳</span><span>♻️</span></div>
+        <div class="portal-content">
+          <span class="portal-label">PUBLIC GRIEVANCE</span>
+          <h3>Citizen Portal</h3>
+          <p>Submit sanitation complaints with geotagged photos, track resolution status, and earn civic eco-points.</p>
+          <button class="primary" onclick="showLogin('citizen')">Citizen Sign In <span>→</span></button>
+        </div>
+      </article>
+      <article class="portal worker-portal">
+        <div class="portal-art">🚛<span>🧹</span><span>♻️</span></div>
+        <div class="portal-content">
+          <span class="portal-label">FIELD OPERATIONS</span>
+          <h3>BBMP Worker Portal</h3>
+          <p>Authorized field staff login to view assigned ward tasks and upload verified completion proof.</p>
+          <button class="primary dark-primary" onclick="showLogin('worker')">Field Staff Sign In <span>→</span></button>
+        </div>
+      </article>
+      <article class="portal admin-portal">
+        <div class="portal-art">🏛️<span>📋</span><span>🛡️</span></div>
+        <div class="portal-content">
+          <span class="portal-label">SUPERVISORY CONTROL</span>
+          <h3>BBMP Admin Portal</h3>
+          <p>Head supervisor command center to monitor city-wide reports, manage staff, and assign field duties.</p>
+          <button class="primary admin-primary" onclick="showLogin('admin')">Supervisor Sign In <span>→</span></button>
+        </div>
+      </article>
+    </div>
+
+    <div class="login-panel" id="loginPanel" hidden>
+      <button class="back-link" onclick="backToPortals()">← Back to portal selection</button>
+      <h2 id="loginHeading">Citizen Sign In</h2>
+      <p id="loginDescription">Enter your full name and 10-digit mobile number to continue.</p>
+      <form id="loginForm">
+        <label for="loginName">Full Name</label>
+        <input id="loginName" autocomplete="name" placeholder="Enter your full name" required>
+        <div id="citizenLoginFields">
+          <label for="loginMobile">Mobile Number</label>
+          <div class="input-eye-wrap">
+            <input id="loginMobile" type="password" inputmode="numeric" autocomplete="tel" maxlength="10" placeholder="10-digit mobile number" required>
+            <button type="button" class="eye-toggle-btn" onclick="togglePasswordVisibility('loginMobile', this)" aria-label="Show or hide mobile number">👁️</button>
+          </div>
+        </div>
+        <div id="workerLoginFields" hidden>
+          <label for="loginWorkerId">Official Worker ID</label>
+          <div class="input-eye-wrap">
+            <input id="loginWorkerId" type="password" placeholder="e.g. 101">
+            <button type="button" class="eye-toggle-btn" onclick="togglePasswordVisibility('loginWorkerId', this)" aria-label="Show or hide worker ID">👁️</button>
+          </div>
+          <small class="field-hint">Must match your registered BBMP Worker ID and Name.</small>
+        </div>
+        <div id="adminLoginFields" hidden>
+          <label for="loginAdminId">Supervisor ID / Access Code</label>
+          <div class="input-eye-wrap">
+            <input id="loginAdminId" type="password" placeholder="Enter official Supervisor ID (e.g. BBMP-ADMIN-01)">
+            <button type="button" class="eye-toggle-btn" onclick="togglePasswordVisibility('loginAdminId', this)" aria-label="Show or hide supervisor ID">👁️</button>
+          </div>
+          <label for="loginAdminZone">Division / Jurisdiction</label>
+          <input id="loginAdminZone" placeholder="e.g. Central Division">
+        </div>
+        <button class="primary full" type="submit">Verify &amp; Continue <span>→</span></button>
+      </form>
+      <p class="demo-note">Authorized access only • All actions are logged for municipal accountability.</p>
+    </div>
+  </section>
+<!-- --- END OF HTML PART 1 --- -->
+  <section id="mainApp" hidden>
+    <div class="gov-ribbon">BBMP SOLID WASTE MANAGEMENT • OFFICIAL MONITORING SYSTEM</div>
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon">🌿</div>
+        <div><h1>CleanCity</h1><small id="headerSubBrand">Municipal Sanitation Portal</small></div>
+      </div>
+      <div class="header-right">
+        <div class="user-chip">
+          <span id="userAvatar">👤</span>
+          <div><strong id="userDisplay">User</strong><small id="roleDisplay">Citizen</small></div>
+        </div>
+        <button class="header-logout-btn" onclick="logout()" title="Sign out of portal">
+          <span>↪</span> Sign Out
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <div id="citizenApp" hidden>
+        <nav class="bottom-nav" id="citizenNav">
+          <button class="nav-item selected" onclick="navigate('home')"><span>⌂</span><small>Home</small></button>
+          <button class="nav-item" onclick="navigate('report')"><span>＋</span><small>Report</small></button>
+          <button class="nav-item" onclick="navigate('map')"><span>⌖</span><small>Map</small></button>
+          <button class="nav-item" onclick="navigate('rewards')"><span>♛</span><small>Rewards</small></button>
+          <button class="nav-item" onclick="navigate('community')"><span>♡</span><small>Community</small></button>
+        </nav>
+
+        <section class="page active" id="homePage">
+          <div class="welcome"><p class="eyebrow" id="greeting">GOOD DAY 🌱</p><h2>Welcome, <span id="citizenName">Citizen</span>.<br>Let's keep our city <span>clean.</span></h2><p>Report sanitation issues directly to BBMP field teams and monitor resolution progress.</p></div>
+          <div class="score-card"><div class="score-top"><div><small>CIVIC ECO-POINTS</small><h2><span id="points">0</span> <em>pts</em></h2><p id="levelName">Eco Explorer</p></div><div class="score-circle"><span>🌱</span><small id="level">LEVEL 1</small></div></div><div class="progress-label"><span>Next milestone</span><span id="progressText">0 / 250</span></div><div class="progress"><div id="progressFill" class="progress-fill"></div></div><small id="progressBottom" class="progress-bottom">Submit verified reports to earn civic points.</small></div>
+          <div class="stats"><div class="stat-card"><span class="stat-icon green">📢</span><h3 id="reportsCount">0</h3><p>Total reports</p></div><div class="stat-card"><span class="stat-icon blue">✅</span><h3 id="resolvedCount">0</h3><p>Resolved</p></div><div class="stat-card"><span class="stat-icon orange">🌍</span><h3 id="ecoCount">0</h3><p>Your reports</p></div></div>
+          <div class="section"><div class="section-heading"><h3>Citizen Services</h3></div><div class="action-grid"><button class="action-card report-action" onclick="navigate('report')"><span class="action-icon">📸</span><h4>Lodge a Complaint</h4><p>Report waste or blockage</p></button><button class="action-card map-action" onclick="navigate('map')"><span class="action-icon">🗺️</span><h4>Ward GIS Map</h4><p>View live complaint pins</p></button></div></div>
+          <div class="section"><div class="section-heading"><h3>Recent Grievances</h3><button class="text-button" onclick="navigate('community')">View all →</button></div><div id="homeRecent"></div></div>
+          <div class="motivation"><span>🌳</span><div><strong>Clean Wards, Healthy Communities</strong><p>Every geotagged report helps BBMP dispatch sanitation crews faster.</p></div></div>
+        </section>
+
+        <section class="page" id="reportPage">
+          <div class="page-heading"><p class="eyebrow">PUBLIC GRIEVANCE REDRESSAL</p><h2>Lodge a <span>complaint.</span></h2><p>Provide accurate location details and a photograph for swift field action.</p></div>
+          <form class="form-card" id="reportForm">
+            <label for="issueType">Category of Issue</label>
+            <select id="issueType" required><option>Plastic pollution</option><option>Garbage dump</option><option>Overflowing bin</option><option>Street litter</option><option>Drain blockage</option><option>Illegal dumping</option><option>Other</option></select>
+            <label for="issueLocation">Location / Landmark</label>
+            <input id="issueLocation" placeholder="Type street, ward, or landmark" autocomplete="off" required>
+            <div id="locationSuggestions" class="location-suggestions" aria-live="polite"></div>
+            <button type="button" class="locate-btn" onclick="getReportLocation()">📍 Capture GPS Coordinates</button>
+            <p id="locationStatus" class="location-status"></p>
+            <label for="issueDescription">Complaint Description</label>
+            <textarea id="issueDescription" rows="4" placeholder="Describe the sanitation issue clearly..." required></textarea>
+            <div id="aiSuggestionBox" class="ai-hint-box" hidden></div>
+            <div id="aiDuplicateBox" class="ai-dup-box" hidden></div>
+            <label for="issuePhoto">Photographic Evidence (recommended)</label>
+            <input id="issuePhoto" type="file" accept="image/*" capture="environment" onchange="previewPhoto()">
+            <div id="photoPreview"></div>
+            <button class="primary full" type="submit">Submit Official Report 🚀</button>
+          </form>
+          <div class="tip-card">💡 <strong>Guideline:</strong> Geotagged reports with clear photos are prioritized for ward assignment.</div>
+        </section>
+         <section class="page" id="mapPage">
+          <div class="page-heading"><p class="eyebrow">WARD MONITORING</p><h2>GIS Complaint <span>Map.</span></h2><p>Live status of geotagged sanitation complaints across wards.</p></div>
+          <div class="map-info"><div><strong>📍 Geotagged Grievances</strong><p>Tap any marker to inspect status and assigned crew.</p></div><button class="locate-btn" onclick="locateMe()">My Location</button></div>
+          <div id="realMap"></div>
+          <div class="map-legend"><span>🔴 Pending</span><span>🔵 In Progress</span><span>🟢 Resolved</span></div>
+          <div class="tip-card">Only complaints submitted with GPS coordinates or selected map locations appear as pins.</div>
+        </section>
+
+        <section class="page" id="rewardsPage">
+          <div class="page-heading"><p class="eyebrow">CIVIC RECOGNITION</p><h2>Your Eco <span>Rewards.</span></h2><p>Recognition points awarded for verified civic reporting.</p></div>
+          <div class="reward-big"><span>🏆</span><p>TOTAL CIVIC POINTS</p><h2 id="rewardPoints">0</h2><small>Thank you for contributing to a cleaner city.</small></div>
+          <h3 class="subheading">Civic Badges</h3>
+          <div class="badges-grid" id="badgesGrid"></div>
+          <div class="tip-card">🌟 Each submitted sanitation report awards 20 civic eco-points.</div>
+        </section>
+
+        <section class="page" id="communityPage">
+          <div class="page-heading"><p class="eyebrow">TRANSPARENCY DASHBOARD</p><h2>Community <span>Feed.</span></h2><p>Select any status counter below to filter public complaints.</p></div>
+          <div class="community-status-grid">
+            <button type="button" class="comm-stat-btn comm-all active" onclick="filterCommunityFeed('All',this)"><strong id="commAllCount">0</strong><small>All Reports</small></button>
+            <button type="button" class="comm-stat-btn comm-pending" onclick="filterCommunityFeed('Pending',this)"><strong id="commPendingCount">0</strong><small>🔴 Pending</small></button>
+            <button type="button" class="comm-stat-btn comm-progress" onclick="filterCommunityFeed('In Progress',this)"><strong id="commProgressCount">0</strong><small>🔵 Under Progress</small></button>
+            <button type="button" class="comm-stat-btn comm-resolved" onclick="filterCommunityFeed('Resolved',this)"><strong id="commResolvedCount">0</strong><small>🟢 Resolved</small></button>
+          </div>
+          <div class="community-tools"><button class="text-button" onclick="refreshReportsFromCloud()">↻ Sync Latest</button><span id="feedCount"></span></div>
+          <div id="feedContainer"></div>
+        </section>
+      </div>
+
+      <div id="workerApp" hidden>
+        <section class="worker-page">
+          <div class="page-heading"><p class="eyebrow">BBMP FIELD OPERATIONS</p><h2>Field Staff <span>Dashboard.</span></h2><p id="workerWelcome">Review your assigned duties and upload completion proof.</p></div>
+          <div class="worker-header">
+            <div><h3>Official Duty Roster</h3><p id="workerZoneDisplay">Assigned Ward</p></div>
+            <button class="locate-btn" onclick="refreshReportsFromCloud()">↻ Refresh Tasks</button>
+          </div>
+          <div class="worker-stats"><div><strong id="pendingWorker">0</strong><small>My Pending</small></div><div><strong id="progressWorker">0</strong><small>My In Progress</small></div><div><strong id="resolvedWorker">0</strong><small>My Resolved</small></div></div>
+          <div class="worker-map-panel"><div class="worker-map-heading"><div><h3>🗺️ Field Navigation Map</h3><p>Tap a marker for Google Maps directions.</p></div><button class="locate-btn" onclick="refreshWorkerMap()">↻ Refresh map</button></div><div class="worker-map-filters"><button class="map-filter active" onclick="filterWorkerMap('All',this)">All</button><button class="map-filter" onclick="filterWorkerMap('Pending',this)">🔴 Pending</button><button class="map-filter" onclick="filterWorkerMap('In Progress',this)">🟠 In Progress</button><button class="map-filter" onclick="filterWorkerMap('Resolved',this)">🟢 Resolved</button></div><div id="workerMap"></div><div class="worker-map-legend"><span>🔴 Pending</span><span>🟠 In Progress</span><span>🟢 Resolved</span></div><small id="workerMapCount" class="worker-map-count">Map loading…</small></div>
+          <div class="worker-filter"><button class="filter-btn active" onclick="filterWorkerReports('Mine',this)">My Assigned Tasks</button><button class="filter-btn" onclick="filterWorkerReports('All',this)">All City Reports</button><button class="filter-btn" onclick="filterWorkerReports('Pending',this)">Pending</button><button class="filter-btn" onclick="filterWorkerReports('In Progress',this)">In Progress</button><button class="filter-btn" onclick="filterWorkerReports('Resolved',this)">Resolved</button></div>
+          <div id="workerReports"></div>
+        </section>
+      </div>
+
+      <div id="adminApp" hidden>
+        <section class="worker-page">
+          <div class="page-heading"><p class="eyebrow">BBMP SUPERVISORY CONTROL</p><h2>Head Supervisor <span>Dashboard.</span></h2><p id="adminWelcome">Monitor city-wide complaints and dispatch authorized BBMP workers.</p></div>
+          <div class="admin-header">
+            <div><h3>Jurisdiction &amp; Roster</h3><p id="adminZoneDisplay">All City Wards</p></div>
+            <div class="admin-header-actions">
+              <button class="locate-btn smart-dispatch-btn" onclick="smartDispatchAll()">⚡ Smart Dispatch</button>
+              <button class="locate-btn secondary-admin-btn" onclick="exportReportsCSV()">⬇ Export CSV</button>
+              <button class="locate-btn secondary-admin-btn" onclick="toggleRosterManager()">👷 Manage Workers</button>
+              <button class="locate-btn" onclick="refreshReportsFromCloud()">↻ Sync Reports</button>
+            </div>
+          </div>
+
+          <div id="rosterManagerCard" class="roster-card" hidden>
+            <div class="roster-card-head">
+              <div><h3>Registered BBMP Field Workers</h3><p>Live work log &amp; max active task limit (10 per worker).</p></div>
+              <button type="button" class="text-button" onclick="toggleRosterManager()">Close ✕</button>
+            </div>
+            <form id="addWorkerForm" class="roster-form">
+              <input id="newWorkerId" placeholder="Worker ID (e.g. 104)" required>
+              <input id="newWorkerName" placeholder="Full Name (e.g. Kiran Kumar)" required>
+              <input id="newWorkerZone" placeholder="Ward / Zone (e.g. Ward 4)">
+              <button type="submit" class="btn-assign">+ Add Worker</button>
+            </form>
+            <div id="registeredWorkersList" class="roster-list"></div>
+          </div>
+
+          <div class="admin-stats">
+            <div><strong id="adminTotalCount">0</strong><small>Total</small></div>
+            <div><strong id="adminUnassignedCount">0</strong><small>Unassigned</small></div>
+            <div><strong id="adminPendingCount">0</strong><small>Pending</small></div>
+            <div><strong id="adminProgressCount">0</strong><small>In Progress</small></div>
+            <div><strong id="adminResolvedCount">0</strong><small>Resolved</small></div>
+          </div>
+          <div class="worker-map-panel">
+            <div class="worker-map-heading"><div><h3>🗺️ City-Wide Complaint Map</h3><p>Inspect all reported locations and assigned personnel.</p></div><button class="locate-btn" onclick="refreshAdminMap()">↻ Refresh map</button></div>
+            <div id="adminMap"></div>
+            <div class="worker-map-legend"><span>🔴 Pending</span><span>🟠 In Progress</span><span>🟢 Resolved</span></div>
+            <small id="adminMapCount" class="worker-map-count">Map loading…</small>
+          </div>
+          <div class="worker-filter" id="adminFilters">
+            <button class="filter-btn active" onclick="filterAdminReports('All',this)">All Reports</button>
+            <button class="filter-btn" onclick="filterAdminReports('Unassigned',this)">⚠️ Unassigned</button>
+            <button class="filter-btn" onclick="filterAdminReports('Overdue',this)">🔴 Overdue (48h+)</button>
+            <button class="filter-btn" onclick="filterAdminReports('Pending',this)">Pending</button>
+            <button class="filter-btn" onclick="filterAdminReports('In Progress',this)">In Progress</button>
+            <button class="filter-btn" onclick="filterAdminReports('Resolved',this)">Resolved</button>
+          </div>
+          <div id="adminReports"></div>
+        </section>
+      </div>
+    </main>
+  </section>
+</div>
+<div id="helpMenu" class="help-menu" hidden>
+  <button onclick="openHelp('about')">🌿 About CleanCity</button>
+  <button onclick="openHelp('how')">📖 Standard Operating Procedure</button>
+  <button onclick="openHelp('citizen')">🧑 Citizen Guidelines</button>
+  <button onclick="openHelp('worker')">👷 Field Staff Protocol</button>
+  <button onclick="openHelp('admin')">🏛️ Supervisor Protocol</button>
+  <button onclick="openHelp('points')">🏆 Civic Points Policy</button>
+  <div class="help-menu-divider"></div>
+  <button onclick="openHelp('contact')">✉️ Municipal Helpdesk</button>
+  <button onclick="openHelp('feedback')">💬 Submit Portal Feedback</button>
+</div>
+<div id="helpModal" class="help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="help-backdrop" onclick="closeHelp()"></div>
+  <article class="help-dialog"><button class="help-close" onclick="closeHelp()" aria-label="Close">×</button><div id="helpContent"></div></article>
+</div>
+<div id="toast" class="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
+<!-- --- END OF INDEX.HTML --- -->
 
