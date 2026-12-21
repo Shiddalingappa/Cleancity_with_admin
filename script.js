@@ -206,7 +206,6 @@ function checkDuplicateReport(lat, lng, locationText, type) {
     return false;
   }) || null;
 }
-
 // Cloud Sync Helpers (Supabase with localStorage fallback)
 function mapDbRowToReport(row) {
   return {
@@ -230,28 +229,51 @@ function mapDbRowToReport(row) {
     resolvedAt: row.resolved_at ? new Date(row.resolved_at).toLocaleString() : ''
   };
 }
-
-async function refreshReportsFromCloud() {
+/* =========================================================
+   FIX STORAGE QUOTA ERROR (Paste at the bottom of script.js)
+   ========================================================= */
+refreshReportsFromCloud = async function () {
   if (window.supabaseClient) {
-    const { data, error } = await window.supabaseClient
-      .from('reports')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (!error && data) {
-      reports = data.map(mapDbRowToReport);
-      localStorage.setItem('cc_reports', JSON.stringify(reports));
-      renderAllViews();
-      showToast('Synced latest reports ✓');
-      return;
+    try {
+      const { data, error } = await window.supabaseClient
+        .from('reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        reports = data.map(mapDbRowToReport);
+        // Safely try to cache locally without crashing if photos exceed 5 MB
+        try {
+          localStorage.setItem('cc_reports', JSON.stringify(reports));
+        } catch (storageErr) {
+          localStorage.removeItem('cc_reports');
+        }
+        renderAllViews();
+        return showToast(`Synced ${reports.length} live report(s) ✓`);
+      }
+      if (error) {
+        showToast(`Supabase error: ${error.message}`);
+      }
+    } catch (err) {
+      showToast(`Network error: ${err.message}`);
     }
   }
+  try {
+    reports = JSON.parse(localStorage.getItem('cc_reports') || '[]');
+  } catch (_) {
+    reports = [];
+  }
+  renderAllViews();
+};
+
   reports = JSON.parse(localStorage.getItem('cc_reports') || '[]');
   renderAllViews();
-}
+
 
 function saveLocalReports() {
   localStorage.setItem('cc_reports', JSON.stringify(reports));
 }
+
 // Auth & Portal Switching
 function showLogin(role) {
   selectedRole = role;
@@ -426,7 +448,6 @@ function renderCitizenRewards() {
       <span>${b.icon}</span><h3>${b.title}</h3><p>${b.desc}</p><small>${b.unlocked ? 'Unlocked ✓' : 'Locked'}</small>
     </div>`).join('');
 }
-
 // Worker Dashboard Rendering
 function renderWorkerDashboard() {
   const box = document.getElementById('workerReports');
@@ -497,7 +518,8 @@ async function updateReportStatus(reportId, newStatus) {
     renderAllViews();
     showToast(`Marked as ${newStatus} ✓`);
   };
-    if (fileEl && fileEl.files && fileEl.files[0]) {
+
+  if (fileEl && fileEl.files && fileEl.files[0]) {
     const reader = new FileReader();
     reader.onload = e => finishUpdate(e.target.result);
     reader.readAsDataURL(fileEl.files[0]);
@@ -667,12 +689,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const mobile = document.getElementById('loginMobile').value.trim();
         if (!/^\d{10}$/.test(mobile)) return showToast('Enter a valid 10-digit mobile number');
         currentUser = { role: 'citizen', name, mobile };
-      } else if (selectedRole === 'worker') {
-        const wId = document.getElementById('loginWorkerId').value.trim();
-        const found = registeredWorkers.find(w => String(w.id) === String(wId));
-        if (!found) return showToast('Worker ID not found in roster');
-        currentUser = { role: 'worker', name: found.name, workerId: found.id, zone: found.zone };
-      } else {
+     } else if (selectedRole === 'worker') {
+  const wId = document.getElementById('loginWorkerId').value.trim();
+  const found = registeredWorkers.find(w => String(w.id).trim() === String(wId));
+  if (!found) return showToast('Worker ID not found in roster');
+  if (String(found.name).trim().toLowerCase() !== String(name).trim().toLowerCase()) {
+    return showToast(`Name does not match Worker ID #${wId}`);
+  }
+  currentUser = { role: 'worker', name: found.name, workerId: found.id, zone: found.zone };
+}else {
         const code = document.getElementById('loginAdminId').value.trim();
         const zone = document.getElementById('loginAdminZone').value.trim() || 'All City Wards';
         if (code !== ADMIN_ACCESS_CODE) return showToast('Invalid Supervisor Access Code');
@@ -758,7 +783,6 @@ function getReportLocation() {
     if (status) status.textContent = 'Could not get GPS. Please allow location access or type the address.';
   });
 }
-
 function locateMe() {
   if (!navigator.geolocation || !realMap) return showToast('Open the map first or allow location');
   navigator.geolocation.getCurrentPosition(pos => {
@@ -792,6 +816,7 @@ function refreshCitizenMap() {
   });
   setTimeout(() => realMap.invalidateSize(), 150);
 }
+
 function refreshWorkerMap() {
   const el = document.getElementById('workerMap');
   if (!el || typeof L === 'undefined') return;
@@ -1333,8 +1358,7 @@ document.addEventListener('DOMContentLoaded', () => {
       applyUpdate(null);
     }
   };
-
-  // 3. Replace buttons with "Resolved & Locked" once resolved
+   // 3. Replace buttons with "Resolved & Locked" once resolved
   const _prevRenderWorker = renderWorkerDashboard;
   renderWorkerDashboard = function () {
     _prevRenderWorker();
@@ -1995,3 +2019,23 @@ document.addEventListener('DOMContentLoaded', () => {
     return query;
   };
 })();
+/* =========================================================
+   GLOBAL FIX: PREVENT cc_reports STORAGE QUOTA CRASH
+   (Paste at the very bottom of script.js)
+   ========================================================= */
+(function () {
+  const _origSetItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    try {
+      return _origSetItem.call(this, key, value);
+    } catch (err) {
+      if (key === 'cc_reports') {
+        try { this.removeItem('cc_reports'); } catch (_) {}
+        return; // Ignore quota error; Supabase holds the live data
+      }
+      throw err;
+    }
+  };
+})();
+
+  
