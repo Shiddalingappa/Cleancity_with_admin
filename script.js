@@ -939,12 +939,13 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     if (fileEl && fileEl.files && fileEl.files[0]) {
-      const reader = new FileReader();
-      reader.onload = ev => saveReport(ev.target.result);
-      reader.readAsDataURL(fileEl.files[0]);
-    } else {
-      saveReport('');
-    }
+  compressImage(fileEl.files[0], 800, 0.6)
+    .then((compressed) => saveReport(compressed))
+    .catch(() => showToast('Could not read the selected photo.'));
+} else {
+  saveReport('');
+}
+
   });
 });
 const _origRenderWorker = renderWorkerDashboard;
@@ -1349,14 +1350,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
-    if (hasNewPhoto) {
-      const reader = new FileReader();
-      reader.onload = e => applyUpdate(e.target.result);
-      reader.onerror = () => showToast('Could not read the selected photo.');
-      reader.readAsDataURL(fileEl.files[0]);
-    } else {
-      applyUpdate(null);
-    }
+if (hasNewPhoto) {
+  compressImage(fileEl.files[0], 800, 0.6)
+    .then((compressed) => applyUpdate(compressed))
+    .catch(() => showToast('Could not read the selected photo.'));
+} else {
+  applyUpdate(null);
+}
   };
    // 3. Replace buttons with "Resolved & Locked" once resolved
   const _prevRenderWorker = renderWorkerDashboard;
@@ -2037,5 +2037,26 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 })();
+async function compressImage(file, maxWidth = 800, quality = 0.6) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, maxWidth / img.width);
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 
   
